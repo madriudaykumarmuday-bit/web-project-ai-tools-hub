@@ -1,160 +1,411 @@
-<script type="text/javascript">
-        var gk_isXlsx = false;
-        var gk_xlsxFileLookup = {};
-        var gk_fileData = {};
-        function filledCell(cell) {
-          return cell !== '' && cell != null;
-        }
-        function loadFileData(filename) {
-        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
-            try {
-                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
-                var firstSheetName = workbook.SheetNames[0];
-                var worksheet = workbook.Sheets[firstSheetName];
-
-                // Convert sheet to JSON to filter blank rows
-                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
-                // Filter out blank rows (rows where all cells are empty, null, or undefined)
-                var filteredData = jsonData.filter(row => row.some(filledCell));
-
-                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
-                var headerRowIndex = filteredData.findIndex((row, index) =>
-                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
-                );
-                // Fallback
-                if (headerRowIndex === -1 || headerRowIndex > 25) {
-                  headerRowIndex = 0;
-                }
-
-                // Convert filtered JSON back to CSV
-                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
-                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
-                return csv;
-            } catch (e) {
-                console.error(e);
-                return "";
-            }
-        }
-        return gk_fileData[filename] || "";
-        }
-        </script><!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Tools Hub</title>
+    <title>Ultra Fast Responder</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1rem;
+        }
+
+        .container {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            max-width: 900px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        textarea {
+            min-height: 150px;
+            transition: all 0.2s;
+        }
+
+        textarea:focus {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5);
+            border-color: #3b82f6;
+        }
+
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #3b82f6;
+            animation: spin 1s ease infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .resume-output-section {
+            padding: 1rem;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .resume-output-section:last-child {
+            border-bottom: none;
+        }
+
+        @media (min-width: 640px) {
+            .form-grid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 1.5rem;
+            }
+        }
+    </style>
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://cdn.tailwindcss.com https://fonts.googleapis.com https://fonts.gstatic.com https://generativelanguage.googleapis.com; connect-src 'self' https://generativelanguage.googleapis.com; font-src https://fonts.gstatic.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com;">
 </head>
-<body class="bg-gray-100 font-sans">
-    <!-- Header Section -->
-    <header class="bg-indigo-600 text-white py-8" id="home">
-        <div class="container mx-auto px-4">
-            <h1 class="text-4xl font-bold">AI Tools Hub</h1>
-            <p class="mt-2 text-lg">Discover and Create Innovative AI Tool Projects</p>
-        </div>
-    </header>
+<body>
 
-    <!-- Navigation -->
-    <nav class="bg-gray-800 text-white py-4 sticky top-0">
-        <div class="container mx-auto px-4 flex justify-between">
-            <ul class="flex space-x-6">
-                <li><a href="#home" class="hover:text-indigo-300">Home</a></li>
-                <li><a href="#projects" class="hover:text-indigo-300">Projects</a></li>
-                <li><a href="#create" class="hover:text-indigo-300">Create Project</a></li>
-                <li><a href="#contact" class="hover:text-indigo-300">Contact</a></li>
-            </ul>
+    <div class="container">
+        <div class="flex justify-center gap-4 mb-4">
+            <button id="show-generator" class="px-4 py-2 bg-blue-600 text-white font-semibold rounded-full shadow-lg hover:bg-blue-700 transition-colors">
+                AI Text Generator
+            </button>
+            <button id="show-resume" class="px-4 py-2 bg-gray-200 text-gray-800 font-semibold rounded-full shadow-lg hover:bg-gray-300 transition-colors">
+                Resume Builder
+            </button>
         </div>
-    </nav>
 
-    <!-- Projects Section -->
-    <section id="projects" class="py-12">
-        <div class="container mx-auto px-4">
-            <h2 class="text-3xl font-bold mb-6">Featured AI Tool Projects</h2>
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                <!-- Sample Project 1 -->
-                <div class="bg-white p-6 rounded-lg shadow-md">
-                    <h3 class="text-xl font-semibold mb-2">AI Image Generator</h3>
-                    <p class="text-gray-600 mb-4">A tool that generates images from text prompts using advanced neural networks.</p>
-                    <a href="#" class="text-indigo-600 hover:underline">View Details</a>
-                </div>
-                <!-- Sample Project 2 -->
-                <div class="bg-white p-6 rounded-lg shadow-md">
-                    <h3 class="text-xl font-semibold mb-2">Chatbot Builder</h3>
-                    <p class="text-gray-600 mb-4">Create custom AI-powered chatbots for customer support or engagement.</p>
-                    <a href="#" class="text-indigo-600 hover:underline">View Details</a>
-                </div>
-                <!-- Sample Project 3 -->
-                <div class="bg-white p-6 rounded-lg shadow-md">
-                    <h3 class="text-xl font-semibold mb-2">Text Summarizer</h3>
-                    <p class="text-gray-600 mb-4">An AI tool that condenses long documents into concise summaries.</p>
-                    <a href="#" class="text-indigo-600 hover:underline">View Details</a>
-                </div>
-            </div>
-        </div>
-    </section>
+        <!-- AI Text Generator Section -->
+        <div id="text-generator-container" class="">
+            <h1 class="text-3xl font-bold text-gray-800 text-center">Ultra Fast Responder</h1>
+            <p class="text-center text-gray-500">
+                Enter a prompt below and let the AI generate a creative text response for you.
+            </p>
 
-    <!-- Create Project Section -->
-    <section id="create" class="bg-gray-200 py-12">
-        <div class="container mx-auto px-4">
-            <h2 class="text-3xl font-bold mb-6">Create a New AI Tool Project</h2>
-            <div class="max-w-lg mx-auto">
-                <input type="text" id="projectName" placeholder="Project Name" class="w-full p-3 mb-4 border rounded">
-                <textarea id="projectDesc" placeholder="Project Description" class="w-full p-3 mb-4 border rounded" rows="5"></textarea>
-                <input type="text" id="projectTech" placeholder="Technologies Used (e.g., Python, TensorFlow)" class="w-full p-3 mb-4 border rounded">
-                <button onclick="submitProject()" class="bg-indigo-600 text-white px-6 py-3 rounded hover:bg-indigo-700">
-                    Submit Project
+            <textarea
+                id="prompt-input"
+                class="w-full p-4 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow"
+                placeholder="e.g., Write a short story about a detective who solves a mystery using only a magnifying glass and a cat."
+            ></textarea>
+
+            <div class="flex justify-center">
+                <button
+                    id="generate-button"
+                    class="px-8 py-3 bg-blue-600 text-white font-semibold rounded-full shadow-lg hover:bg-blue-700 transition-colors transform hover:scale-105 disabled:bg-blue-300 disabled:cursor-not-allowed"
+                >
+                    Generate Text
                 </button>
             </div>
-        </div>
-    </section>
 
-    <!-- Contact Section -->
-    <section id="contact" class="py-12">
-        <div class="container mx-auto px-4">
-            <h2 class="text-3xl font-bold mb-6">Contact Us</h2>
-            <div class="max-w-lg mx-auto">
-                <p class="text-lg mb-4">Developed by: M Uday Kumar</p>
-                <p class="text-lg mb-4">Phone: 7981422156</p>
-                <p class="text-lg mb-4">Email: madriudaykumarmday@gmail.com</p>
-                <input type="text" id="name" placeholder="Your Name" class="w-full p-3 mb-4 border rounded">
-                <input type="email" id="email" placeholder="Your Email" class="w-full p-3 mb-4 border rounded">
-                <textarea id="message" placeholder="Your Message" class="w-full p-3 mb-4 border rounded" rows="4"></textarea>
-                <button onclick="sendMessage()" class="bg-indigo-600 text-white px-6 py-3 rounded hover:bg-indigo-700">
-                    Send Message
-                </button>
+            <div id="loading-spinner" class="hidden justify-center items-center py-4">
+                <div class="spinner"></div>
+            </div>
+
+            <div id="output-container" class="mt-4 p-6 bg-gray-50 rounded-xl border border-gray-200 shadow-inner">
+                <p id="generated-text" class="text-gray-800 leading-relaxed whitespace-pre-wrap">Your generated text will appear here.</p>
             </div>
         </div>
-    </section>
 
-    <!-- Footer -->
-    <footer class="bg-gray-800 text-white py-6">
-        <div class="container mx-auto px-4 text-center">
-            <p>&copy; 2025 AI Tools Hub. All rights reserved.</p>
+        <!-- Resume Builder Section -->
+        <div id="resume-builder-container" class="hidden">
+            <h1 class="text-3xl font-bold text-gray-800 text-center">AI Resume Builder</h1>
+            <p class="text-center text-gray-500">
+                Fill out the fields below and the AI will help you create a professional resume.
+            </p>
+
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="resume-name" class="font-semibold text-gray-700">Full Name</label>
+                    <input type="text" id="resume-name" class="p-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Jane Doe">
+                </div>
+                <div class="form-group">
+                    <label for="resume-email" class="font-semibold text-gray-700">Email</label>
+                    <input type="email" id="resume-email" class="p-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="jane.doe@example.com">
+                </div>
+                <div class="form-group">
+                    <label for="resume-phone" class="font-semibold text-gray-700">Phone</label>
+                    <input type="tel" id="resume-phone" class="p-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="(123) 456-7890">
+                </div>
+                <div class="form-group">
+                    <label for="resume-linkedin" class="font-semibold text-gray-700">LinkedIn Profile</label>
+                    <input type="url" id="resume-linkedin" class="p-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="linkedin.com/in/janedoe">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <div class="flex justify-between items-center">
+                    <label for="resume-summary" class="font-semibold text-gray-700">Professional Summary</label>
+                    <button id="generate-summary-button" class="text-sm text-blue-600 hover:text-blue-800 transition-colors">
+                        Generate with AI
+                    </button>
+                </div>
+                <textarea id="resume-summary" class="w-full p-4 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow" placeholder="A brief summary of your skills and experience."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="resume-experience" class="font-semibold text-gray-700">Experience</label>
+                <textarea id="resume-experience" class="w-full p-4 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow" placeholder="List your work history, including company, role, dates, and responsibilities."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="resume-education" class="font-semibold text-gray-700">Education</label>
+                <textarea id="resume-education" class="w-full p-4 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow" placeholder="List your educational background."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="resume-skills" class="font-semibold text-gray-700">Skills</label>
+                <input type="text" id="resume-skills" class="p-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="e.g., JavaScript, Python, Team Leadership">
+            </div>
+
+            <div class="flex justify-center">
+                <button id="generate-resume-button" class="px-8 py-3 bg-blue-600 text-white font-semibold rounded-full shadow-lg hover:bg-blue-700 transition-colors transform hover:scale-105 disabled:bg-blue-300 disabled:cursor-not-allowed">
+                    Generate Resume
+                </button>
+            </div>
+
+            <div id="resume-output-container" class="mt-4 p-6 bg-gray-50 rounded-xl border border-gray-200 shadow-inner hidden">
+                <div id="resume-output" class="text-gray-800 leading-relaxed"></div>
+            </div>
         </div>
-    </footer>
+    </div>
 
     <script>
-        function submitProject() {
-            const name = document.getElementById('projectName').value;
-            const desc = document.getElementById('projectDesc').value;
-            const tech = document.getElementById('projectTech').value;
-            if (name && desc && tech) {
-                alert(`Project "${name}" submitted!\nDescription: ${desc}\nTechnologies: ${tech}\n(This is a demo, no real submission.)`);
-            } else {
-                alert('Please fill in all fields.');
-            }
-        }
+        const showGeneratorBtn = document.getElementById('show-generator');
+        const showResumeBtn = document.getElementById('show-resume');
+        const textGeneratorContainer = document.getElementById('text-generator-container');
+        const resumeBuilderContainer = document.getElementById('resume-builder-container');
 
-        function sendMessage() {
-            const name = document.getElementById('name').value;
-            const email = document.getElementById('email').value;
-            const message = document.getElementById('message').value;
-            if (name && email && message) {
-                alert('Message sent! (This is a demo, no real submission.)');
-            } else {
-                alert('Please fill in all fields.');
+        const promptInput = document.getElementById('prompt-input');
+        const generateButton = document.getElementById('generate-button');
+        const generatedText = document.getElementById('generated-text');
+        const loadingSpinner = document.getElementById('loading-spinner');
+
+        const resumeNameInput = document.getElementById('resume-name');
+        const resumeEmailInput = document.getElementById('resume-email');
+        const resumePhoneInput = document.getElementById('resume-phone');
+        const resumeLinkedInInput = document.getElementById('resume-linkedin');
+        const resumeSummaryTextarea = document.getElementById('resume-summary');
+        const resumeExperienceTextarea = document.getElementById('resume-experience');
+        const resumeEducationTextarea = document.getElementById('resume-education');
+        const resumeSkillsInput = document.getElementById('resume-skills');
+        const generateResumeBtn = document.getElementById('generate-resume-button');
+        const generateSummaryBtn = document.getElementById('generate-summary-button');
+        const resumeOutputContainer = document.getElementById('resume-output-container');
+        const resumeOutput = document.getElementById('resume-output');
+
+        const modelName = 'gemini-2.5-flash-preview-05-20';
+        // Tip: store your key in localStorage under 'GEMINI_API_KEY' to avoid editing code
+        const apiKey = (localStorage.getItem('GEMINI_API_KEY') || '').trim();
+        const apiUrl = (key => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`);
+
+        const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+        const extractTextFromResponse = (result) => {
+            try {
+                const candidate = result?.candidates?.[0];
+                if (!candidate) return null;
+                const parts = candidate?.content?.parts || [];
+                const texts = parts.map(p => p?.text).filter(Boolean);
+                if (texts.length) return texts.join('\n');
+                return null;
+            } catch {
+                return null;
             }
-        }
+        };
+
+        // Utility function to handle API calls with exponential backoff
+        const callAPI = async (payload, { maxRetries = 3, baseDelay = 800 } = {}) => {
+            if (!apiKey) {
+                throw new Error('Missing API key. Set localStorage.GEMINI_API_KEY or edit apiKey.');
+            }
+            let attempt = 0;
+            let lastError = null;
+            while (attempt < maxRetries) {
+                try {
+                    const response = await fetch(apiUrl(apiKey), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    const isJson = (response.headers.get('content-type') || '').includes('application/json');
+                    const data = isJson ? await response.json() : null;
+                    if (!response.ok) {
+                        const message = data?.error?.message || response.statusText || 'Request failed';
+                        throw new Error(`API error: ${response.status} - ${message}`);
+                    }
+
+                    const text = extractTextFromResponse(data);
+                    return text ?? "Sorry, I couldn't generate a response. Please try again.";
+                } catch (error) {
+                    lastError = error;
+                    if (attempt < maxRetries - 1) {
+                        const delay = baseDelay * Math.pow(2, attempt);
+                        // eslint-disable-next-line no-console
+                        console.warn(`Request failed (attempt ${attempt + 1}). Retrying in ${Math.round(delay)}ms...`, error);
+                        await sleep(delay);
+                        attempt += 1;
+                        continue;
+                    }
+                    throw lastError || new Error('Unknown error');
+                }
+            }
+            throw lastError || new Error('Failed after retries');
+        };
+
+        const showSection = (section) => {
+            textGeneratorContainer.classList.add('hidden');
+            resumeBuilderContainer.classList.add('hidden');
+            showGeneratorBtn.classList.remove('bg-blue-600', 'text-white');
+            showResumeBtn.classList.remove('bg-blue-600', 'text-white');
+            showGeneratorBtn.classList.add('bg-gray-200', 'text-gray-800');
+            showResumeBtn.classList.add('bg-gray-200', 'text-gray-800');
+
+            if (section === 'generator') {
+                textGeneratorContainer.classList.remove('hidden');
+                showGeneratorBtn.classList.add('bg-blue-600', 'text-white');
+                showGeneratorBtn.classList.remove('bg-gray-200', 'text-gray-800');
+            } else if (section === 'resume') {
+                resumeBuilderContainer.classList.remove('hidden');
+                showResumeBtn.classList.add('bg-blue-600', 'text-white');
+                showResumeBtn.classList.remove('bg-gray-200', 'text-gray-800');
+            }
+        };
+
+        const generateText = async () => {
+            const userPrompt = promptInput.value.trim();
+            if (!userPrompt) {
+                generatedText.textContent = 'Please enter a prompt to generate text.';
+                return;
+            }
+
+            generateButton.disabled = true;
+            generateButton.textContent = 'Generating...';
+            loadingSpinner.classList.remove('hidden');
+            loadingSpinner.classList.add('flex');
+            generatedText.textContent = '';
+
+            const payload = { contents: [{ parts: [{ text: userPrompt }] }] };
+
+            try {
+                const responseText = await callAPI(payload);
+                generatedText.textContent = responseText;
+            } catch (error) {
+                generatedText.textContent = 'An error occurred while generating the text. Please try again later.';
+            } finally {
+                generateButton.disabled = false;
+                generateButton.textContent = 'Generate Text';
+                loadingSpinner.classList.add('hidden');
+                loadingSpinner.classList.remove('flex');
+            }
+        };
+
+        const setResumeError = (message) => {
+            resumeOutput.innerHTML = `<p class="text-red-500">${message}</p>`;
+            resumeOutputContainer.classList.remove('hidden');
+        };
+
+        const escapeHtml = (str) => str
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+
+        // Only allow bold via **text**; everything else escaped
+        const renderWithBoldOnly = (raw) => {
+            const escaped = escapeHtml(raw);
+            // Convert markdown-style bold to <strong>
+            return escaped.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        };
+
+        const generateResume = async () => {
+            const name = resumeNameInput.value.trim();
+            const email = resumeEmailInput.value.trim();
+            const phone = resumePhoneInput.value.trim();
+            const linkedin = resumeLinkedInInput.value.trim();
+            const summary = resumeSummaryTextarea.value.trim();
+            const experience = resumeExperienceTextarea.value.trim();
+            const education = resumeEducationTextarea.value.trim();
+            const skills = resumeSkillsInput.value.trim();
+
+            if (!name || !summary || !experience) {
+                setResumeError('Please fill in your name, summary, and experience to generate a resume.');
+                return;
+            }
+
+            const prompt = `Create a professional resume in plain text, with clear headings and bullet points. Use only **bold** for headings; avoid other markdown. The sections should be: "Contact", "Summary", "Experience", "Education", and "Skills".\n\nName: ${name}\nEmail: ${email}\nPhone: ${phone}\nLinkedIn: ${linkedin}\nSummary: ${summary}\nExperience: ${experience}\nEducation: ${education}\nSkills: ${skills}`;
+
+            generateResumeBtn.disabled = true;
+            generateResumeBtn.textContent = 'Generating...';
+            resumeOutput.innerHTML = '<div class="flex justify-center items-center py-4"><div class="spinner"></div></div>';
+            resumeOutputContainer.classList.remove('hidden');
+
+            try {
+                const responseText = await callAPI({ contents: [{ parts: [{ text: prompt }] }] });
+                const safeHtml = renderWithBoldOnly(responseText || '');
+                resumeOutput.innerHTML = `<pre class="whitespace-pre-wrap">${safeHtml}</pre>`;
+            } catch (error) {
+                setResumeError('An error occurred while generating the resume. Please try again later.');
+            } finally {
+                generateResumeBtn.disabled = false;
+                generateResumeBtn.textContent = 'Generate Resume';
+            }
+        };
+
+        const generateSummary = async () => {
+            const currentSummary = resumeSummaryTextarea.value.trim();
+            if (!currentSummary) {
+                resumeSummaryTextarea.placeholder = 'Please add some details to generate a summary.';
+                return;
+            }
+
+            generateSummaryBtn.disabled = true;
+            generateSummaryBtn.textContent = 'Generating...';
+
+            const prompt = `Write a professional resume summary (2-3 sentences max) based on the following details: ${currentSummary}`;
+
+            try {
+                const responseText = await callAPI({ contents: [{ parts: [{ text: prompt }] }] });
+                resumeSummaryTextarea.value = responseText || currentSummary;
+            } catch (error) {
+                resumeSummaryTextarea.value = 'An error occurred while generating. Please try again later.';
+            } finally {
+                generateSummaryBtn.disabled = false;
+                generateSummaryBtn.textContent = 'Generate with AI';
+            }
+        };
+
+        // Event Listeners
+        generateButton.addEventListener('click', generateText);
+        promptInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                generateText();
+            }
+        });
+        showGeneratorBtn.addEventListener('click', () => showSection('generator'));
+        showResumeBtn.addEventListener('click', () => showSection('resume'));
+        generateResumeBtn.addEventListener('click', generateResume);
+        generateSummaryBtn.addEventListener('click', generateSummary);
     </script>
 </body>
 </html>
+ 
